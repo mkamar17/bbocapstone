@@ -80,11 +80,14 @@ def generate_llm_query(
         {extra_context}
 
         Instructions:
-        - Identify promising regions from the observations.
+        - Use only the observations provided above. Do not invent data or results.
+        - Check that your proposed query has NOT already been evaluated.
+        - Before returning your answer, compare it against every previous input listed above.
+        - Check that your reasoning is numerically consistent with the values you reference.
+        - If you are uncertain about a claim, do not make it.
         - Balance exploration and exploitation.
-        - Do not repeat previously evaluated points.
-        - Do not invent observations.
-        - Return exactly {dimensions} input values.
+        - Return exactly {dimensions} input values between 0 and 1.
+        - Return only the requested JSON object.
 
         Output format:
         A JSON object containing "query" and "reasoning".
@@ -120,6 +123,24 @@ def get_query_data(function_id):
     y = np.array([y for x, y in history])
 
     return X, y
+
+# to ensure outputs from the LLM are validated
+
+def validate_llm_query(query, X):
+    query = np.asarray(query, dtype=float)
+
+    correct_dimensions = len(query) == X.shape[1]
+    within_bounds = np.all((query >= 0) & (query <= 1))
+    not_repeated = not np.any(
+        np.all(np.isclose(X, query, atol=1e-6), axis=1)
+    )
+
+    return {
+        "correct_dimensions": correct_dimensions,
+        "within_bounds": within_bounds,
+        "not_repeated": not_repeated,
+        "valid": correct_dimensions and within_bounds and not_repeated
+    }
 
 from query_history import query_history
 
