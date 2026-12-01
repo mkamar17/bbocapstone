@@ -14,6 +14,113 @@ from sklearn.preprocessing import QuantileTransformer
 from sklearn.exceptions import ConvergenceWarning
 import warnings
 
+from llm.inference import generate_response
+
+
+def generate_llm_query(
+    model,
+    tokenizer,
+    X,
+    y,
+    prompt_type="structured",
+    temperature=0.7,
+    top_k=20,
+    top_p=0.9,
+    max_new_tokens=512,
+    extra_context=""
+):
+    X = np.asarray(X)
+    y = np.asarray(y).flatten()
+
+    dimensions = X.shape[1]
+
+    observations = "\n".join(
+        f"{x.tolist()} -> {value}"
+        for x, value in zip(X, y)
+    )
+
+    best_idx = np.argmax(y)
+
+    task = f"""
+    Suggest a new query point to maximise an unknown
+    {dimensions}-dimensional function.
+
+    Each input must be between 0 and 1.
+    Return each input to six decimal places.
+    """
+
+    if prompt_type == "zero-shot":
+        prompt = task
+
+    elif prompt_type == "few-shot":
+        prompt = f"""
+        {task}
+
+        Previous observations:
+        {observations}
+
+        Suggest a new query based on these observations.
+        """
+
+    elif prompt_type == "structured":
+        prompt = f"""
+        Objective:
+        {task}
+
+        Previous observations:
+        {observations}
+
+        Best observed input:
+        {X[best_idx].tolist()}
+
+        Best observed output:
+        {y[best_idx]}
+
+        Additional context:
+        {extra_context}
+
+        Instructions:
+        - Identify promising regions from the observations.
+        - Balance exploration and exploitation.
+        - Do not repeat previously evaluated points.
+        - Do not invent observations.
+        - Return exactly {dimensions} input values.
+
+        Output format:
+        A JSON object containing "query" and "reasoning".
+        """
+
+    else:
+        raise ValueError("Invalid prompt type")
+
+    result = generate_response(
+        model,
+        tokenizer,
+        prompt,
+        system_prompt="You specialise in black-box optimisation.",
+        temperature=temperature,
+        top_k=top_k,
+        top_p=top_p,
+        max_new_tokens=max_new_tokens
+    )
+
+    result["prompt_type"] = prompt_type
+    result["prompt"] = prompt
+
+    return result
+
+# making query data more reusable by assigning them to X, y 
+
+def get_query_data(function_id):
+    from query_history import query_history
+
+    history = query_history[function_id]
+
+    X = np.array([x for x, y in history])
+    y = np.array([y for x, y in history])
+
+    return X, y
+
 from query_history import query_history
 
 def load_functions():
