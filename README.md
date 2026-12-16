@@ -96,3 +96,10 @@ The main modelling and analysis libraries used are:
 - SciPy for acquisition calculations
 - scikit-learn for Gaussian Processes, kernel evaluation and model validation
 - TensorFlow for experimental neural network models
+
+<ins> 7. Project documentation </ins>
+
+To support transparency and reproducibility, additional documentation for the dataset and modelling process is available below:
+
+- **[Dataset Datasheet](DATASHEET.md)** — Documents the dataset's motivation, composition, collection process, preprocessing, intended uses, limitations, distribution and maintenance.
+- **[Model Card](MODEL_CARD.md)** — Documents the Gaussian Process surrogate models, including their intended use, training data, evaluation, limitations and model lifecycle.
